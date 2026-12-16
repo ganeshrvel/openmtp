@@ -120,6 +120,10 @@ $ "/path/to/OpenMTP.app/Contents/MacOS/OpenMTP" --remote-debugging-port=6363
 
 ### Packaging (locally) and Publishing
 
+[DMGOptimizer](https://github.com/RightFS/DMGOptimizer) is an optional macOS tool for evaluating smaller installer images. In one test of the OpenMTP v3.3.0 Apple Silicon DMG, its `--quick` mode reduced the image from 126,208,067 to 82,244,647 bytes (34.83%) without changing the decoded disk contents. Results vary by image.
+
+If adopting it for a release, recompress before signing or notarizing the image, then regenerate any release checksums and update metadata that reference the DMG. Verify that the output mounts on the minimum supported macOS version before publishing.
+
 Set up the _code signing_ to build, package (locally) and publish the app.
 
 **App Notarization for macOS** (skip this section for non-macOS builds)

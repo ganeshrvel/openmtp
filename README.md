@@ -121,7 +121,7 @@ Do check out the Go package which I've written to build Kalam Kernel: [github.co
 
 ## Development
 
-Building from source, packaging, publishing and debugging are documented in [DEVELOPMENT.md](DEVELOPMENT.md 'DEVELOPMENT.md').
+Building from source, packaging, publishing and debugging are documented in [DEVELOPMENT.md](DEVELOPMENT.md 'DEVELOPMENT.md'). The packaging notes include a benchmark with the optional [DMGOptimizer](https://github.com/RightFS/DMGOptimizer) tool for smaller macOS installer downloads.
 
 ### Troubleshooting
 
