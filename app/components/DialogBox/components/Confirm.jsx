@@ -30,11 +30,14 @@ class Confirm extends PureComponent {
       trigger,
       fullWidthDialog,
       maxWidthDialog,
+      btnNegativeText = 'No',
+      btnPositiveText = 'Yes',
+      focusCancel = false,
     } = this.props;
 
     return (
       <Dialog
-        onKeyPress={this._handleKeyPress}
+        onKeyPress={focusCancel ? undefined : this._handleKeyPress}
         open={trigger}
         fullWidth={fullWidthDialog}
         maxWidth={maxWidthDialog}
@@ -48,18 +51,19 @@ class Confirm extends PureComponent {
         </DialogContent>
         <DialogActions>
           <Button
+            autoFocus={focusCancel}
             onClick={() => this._handleBtnClick({ confirm: false })}
             color="secondary"
             className={classNames(styles.btnNegative)}
           >
-            No
+            {btnNegativeText}
           </Button>
           <Button
             onClick={() => this._handleBtnClick({ confirm: true })}
             color="primary"
             className={classNames(styles.btnPositive)}
           >
-            Yes
+            {btnPositiveText}
           </Button>
         </DialogActions>
       </Dialog>
