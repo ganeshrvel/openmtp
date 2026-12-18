@@ -88,6 +88,7 @@ import { getMainWindowRendererProcess } from '../../../helpers/windowHelper';
 import { throwAlert } from '../../Alerts/actions';
 import { imgsrc } from '../../../utils/imgsrc';
 import FileExplorerBodyRender from './FileExplorerBodyRender';
+import UploadNameCheck from './UploadNameCheck';
 import { openExternalUrl } from '../../../utils/url';
 import { APP_GITHUB_URL, APP_NAME } from '../../../constants/meta';
 import {
@@ -174,6 +175,15 @@ const socialMediaShareBtnsList = [
   },
 ];
 
+// A name check and an overwrite decision only apply to the original transfer.
+const pasteContextChanged = (prev, next) =>
+  prev.fileTransferClipboard !== next.fileTransferClipboard ||
+  prev.currentBrowsePath[prev.deviceType] !==
+    next.currentBrowsePath[next.deviceType] ||
+  prev.storageId !== next.storageId ||
+  prev.mtpMode !== next.mtpMode ||
+  prev.mtpDevice.isAvailable !== next.mtpDevice.isAvailable;
+
 class FileExplorer extends Component {
   constructor(props) {
     super(props);
@@ -182,6 +192,7 @@ class FileExplorer extends Component {
     this.filesDragGhostImg = this._createDragIcon();
 
     this.initialState = {
+      pendingUpload: null,
       togglePasteConfirmDialog: false,
       toggleDialog: {
         rename: {
@@ -247,11 +258,21 @@ class FileExplorer extends Component {
     this.registerUsbHotplug();
   }
 
-  componentWillReceiveProps({
-    directoryLists: nextDirectoryLists,
-    showDirectoriesFirst: nextShowDirectoriesFirst,
-  }) {
+  componentWillReceiveProps(nextProps) {
+    const {
+      directoryLists: nextDirectoryLists,
+      showDirectoriesFirst: nextShowDirectoriesFirst,
+    } = nextProps;
     const { deviceType, directoryLists, showDirectoriesFirst } = this.props;
+
+    const { pendingUpload, togglePasteConfirmDialog } = this.state;
+
+    if (
+      (pendingUpload || togglePasteConfirmDialog) &&
+      pasteContextChanged(this.props, nextProps)
+    ) {
+      this.setState({ pendingUpload: null, togglePasteConfirmDialog: false });
+    }
 
     const { nodes: prevDirectoryNodes } = directoryLists[deviceType];
     const { nodes: nextDirectoryNodes } = nextDirectoryLists[deviceType];
@@ -268,6 +289,7 @@ class FileExplorer extends Component {
   componentWillUnmount() {
     const { actionCreatedDisposeMtp, deviceType } = this.props;
 
+    this.checkingDestination = false;
     this.deregisterAccelerators();
 
     this.mainWindowRendererProcess.webContents.removeListener(
@@ -1701,14 +1723,19 @@ class FileExplorer extends Component {
     this._handleClearEditDialog(targetAction);
   };
 
-  _handlePaste = async () => {
+  _handlePaste = () => {
     const {
       deviceType,
       currentBrowsePath,
-      storageId,
       fileTransferClipboard,
       actionCreateThrowError,
     } = this.props;
+
+    const { pendingUpload, togglePasteConfirmDialog } = this.state;
+
+    if (pendingUpload || togglePasteConfirmDialog || this.checkingDestination) {
+      return;
+    }
 
     let { queue } = fileTransferClipboard;
     const destinationFolder = currentBrowsePath[deviceType];
@@ -1739,13 +1766,50 @@ class FileExplorer extends Component {
       return null;
     }
 
-    if (
-      await fileExplorerController.filesExist({
+    if (deviceType === DEVICE_TYPE.mtp) {
+      this.setState({ pendingUpload: queue });
+
+      return;
+    }
+
+    return this._checkPasteDestination(queue);
+  };
+
+  _handleUploadNameCheck = (proceed) => {
+    const { pendingUpload } = this.state;
+
+    this.setState({ pendingUpload: null });
+    if (proceed && pendingUpload) {
+      return this._checkPasteDestination(pendingUpload);
+    }
+  };
+
+  _checkPasteDestination = async (queue) => {
+    const context = this.props;
+    const { deviceType, storageId } = context;
+    let exists;
+
+    this.checkingDestination = true;
+    try {
+      exists = await fileExplorerController.filesExist({
         deviceType,
         fileList: queue,
         storageId,
-      })
-    ) {
+      });
+
+      if (
+        !this.checkingDestination ||
+        pasteContextChanged(context, this.props)
+      ) {
+        return;
+      }
+    } finally {
+      this.checkingDestination = false;
+    }
+
+    if (exists) {
+      const deviceTypeUpperCase = deviceType.toUpperCase();
+
       analyticsService.sendEvent(
         EVENT_TYPE[`${deviceTypeUpperCase}_PASTE_FILES_DIALOG_OPEN`],
         {
@@ -1998,9 +2062,14 @@ class FileExplorer extends Component {
       fileExplorerListingType,
       isStatusBarEnabled,
       fileTransferClipboard,
+      mtpMode,
     } = this.props;
-    const { toggleDialog, togglePasteConfirmDialog, directoryGeneratedTime } =
-      this.state;
+    const {
+      toggleDialog,
+      pendingUpload,
+      togglePasteConfirmDialog,
+      directoryGeneratedTime,
+    } = this.state;
     const { rename, newFolder } = toggleDialog;
     const togglePasteDialog =
       deviceType === DEVICE_TYPE.mtp && fileTransferProgess.toggle;
@@ -2149,6 +2218,13 @@ class FileExplorer extends Component {
             </Typography>
           </div>
         </ProgressBarDialog>
+        {pendingUpload && (
+          <UploadNameCheck
+            sources={fileTransferClipboard.queue}
+            mtpMode={mtpMode}
+            onComplete={this._handleUploadNameCheck}
+          />
+        )}
         <ConfirmDialog
           fullWidthDialog
           maxWidthDialog="xs"
