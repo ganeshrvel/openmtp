@@ -6,6 +6,7 @@ import {
   faPlug,
   faArrowLeft,
   faQuestionCircle,
+  faDownload,
 } from '@fortawesome/free-solid-svg-icons';
 import { faGithub, faPaypal } from '@fortawesome/free-brands-svg-icons';
 import { actionTypes } from './actions';
@@ -112,6 +113,11 @@ export const initialState = {
         enabled: true,
         label: 'Delete',
         icon: faTrashAlt,
+      },
+      download: {
+        enabled: true,
+        label: 'Download',
+        icon: faDownload,
       },
       storage: {
         enabled: true,

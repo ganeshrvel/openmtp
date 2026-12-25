@@ -72,6 +72,13 @@ export default class ToolbarAreaPane extends PureComponent {
           };
           break;
 
+        case 'download':
+          _activeToolbarList[a] = {
+            ...item,
+            enabled: _directoryLists.queue.selected.length > 0 && enabled,
+          };
+          break;
+
         case 'storage':
           _activeToolbarList[a] = {
             ...item,
