@@ -25,7 +25,7 @@ class FileExplorerBodyRender extends PureComponent {
     this.focussedFileExplorerDeviceTypeCached =
       FILE_EXPLORER_DEFAULT_FOCUSSED_DEVICE_TYPE;
     this.fileExplorerBodyWrapperId = `${FILE_EXPLORER_BODY_WRAPPER_ID}-${deviceType}`;
-    this.acceleratorIgnoreList = ['multipleSelectClick'];
+    this.acceleratorIgnoreList = ['multipleSelectClick', 'rangeSelectClick'];
   }
 
   componentDidMount() {

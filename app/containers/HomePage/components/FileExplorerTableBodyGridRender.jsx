@@ -80,6 +80,7 @@ class FileExplorerTableBodyGridRender extends PureComponent {
       tableData,
       onContextMenuClick,
       onTableClick,
+      onTableItemClick,
       onTableDoubleClick,
     } = this.props;
     const { RenderFileIcon, RenderFolderIcon } = this;
@@ -109,9 +110,7 @@ class FileExplorerTableBodyGridRender extends PureComponent {
           <Checkbox
             className={styles.itemCheckBox}
             checked={isSelected}
-            onClick={(event) =>
-              onTableClick(item.path, deviceType, event, true, true)
-            }
+            onClick={(event) => onTableItemClick(item.path, deviceType, event)}
           />
           {item.isFolder ? <RenderFolderIcon /> : <RenderFileIcon />}
           <div className={styles.itemFileNameWrapper}>

@@ -30,6 +30,12 @@ export const styles = (theme) => {
     appBar: {},
     navBtns: {
       paddingLeft: 5,
+      // fit all the buttons when the window is at its minimum width
+      [`@media (max-width: 980px)`]: {
+        [`& button`]: {
+          padding: `9px !important`,
+        },
+      },
     },
     noAppDrag: {
       ...mixins({ theme }).appDragDisable,

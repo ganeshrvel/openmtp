@@ -80,6 +80,10 @@ export const fileExplorerKeymaps = {
   },
   multipleSelectClick: {
     label: `Select Multiple Items (using mouse)`,
-    keys: ['command+click', 'shift+click'],
+    keys: ['command+click'],
+  },
+  rangeSelectClick: {
+    label: `Select a Range of Items (using mouse)`,
+    keys: ['shift+click'],
   },
 };

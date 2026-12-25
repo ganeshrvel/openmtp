@@ -24,6 +24,7 @@ export default class FileExplorerTableBodyListWrapperRender extends PureComponen
   componentDidMount() {
     const { tableSort } = this.props;
 
+    this.prevInQueueList = this.selectedIndexes(tableSort);
     this.recursiveFilesFetch(tableSort);
   }
 
@@ -33,8 +34,7 @@ export default class FileExplorerTableBodyListWrapperRender extends PureComponen
     directoryLists: nextDirectoryLists,
     ...nextParentProps
   }) {
-    const { directoryGeneratedTime, directoryLists, deviceType, isSelected } =
-      this.props;
+    const { directoryGeneratedTime, directoryLists, deviceType } = this.props;
     const prevSelectedDirectoryLists =
       directoryLists[deviceType].queue.selected;
     const nextSelectedDirectoryLists =
@@ -43,18 +43,10 @@ export default class FileExplorerTableBodyListWrapperRender extends PureComponen
     if (nextDirectoryGeneratedTime !== directoryGeneratedTime) {
       this.clearRecursiveFilesFetchTimeOut();
 
-      this.prevInQueueList = [];
+      this.prevInQueueList = this.selectedIndexes(nextTableSort);
       this.recursiveFilesFetch(nextTableSort);
     } else if (prevSelectedDirectoryLists !== nextSelectedDirectoryLists) {
-      const nextInQueueList = [];
-
-      nextTableSort.map((item, index) => {
-        if (isSelected(item.path)) {
-          nextInQueueList.push(index);
-        }
-
-        return item;
-      });
+      const nextInQueueList = this.selectedIndexes(nextTableSort);
 
       [...this.prevInQueueList, ...nextInQueueList].map((index) => {
         this.setState(({ items }) => {
@@ -85,6 +77,19 @@ export default class FileExplorerTableBodyListWrapperRender extends PureComponen
   componentWillUnmount() {
     this.clearRecursiveFilesFetchTimeOut();
   }
+
+  // indexes of the items that are rendered as selected
+  selectedIndexes = (tableSort) => {
+    const { isSelected } = this.props;
+
+    return tableSort.reduce((indexes, item, index) => {
+      if (isSelected(item.path)) {
+        indexes.push(index);
+      }
+
+      return indexes;
+    }, []);
+  };
 
   recursiveFilesFetch = (tableSort) => {
     const { items } = this.state;

@@ -28,6 +28,7 @@ class FileExplorerTableBodyGridWrapperRender extends PureComponent {
   componentDidMount() {
     const { tableSort } = this.props;
 
+    this.prevInQueueList = this.selectedIndexes(tableSort);
     this.recursiveFilesFetch(tableSort);
   }
 
@@ -38,8 +39,7 @@ class FileExplorerTableBodyGridWrapperRender extends PureComponent {
     directoryLists: nextDirectoryLists,
     ...nextParentProps
   }) {
-    const { directoryGeneratedTime, directoryLists, deviceType, isSelected } =
-      this.props;
+    const { directoryGeneratedTime, directoryLists, deviceType } = this.props;
     const prevSelectedDirectoryLists =
       directoryLists[deviceType].queue.selected;
     const nextSelectedDirectoryLists =
@@ -48,18 +48,10 @@ class FileExplorerTableBodyGridWrapperRender extends PureComponent {
     if (nextDirectoryGeneratedTime !== directoryGeneratedTime) {
       this.clearRecursiveFilesFetchTimeOut();
 
-      this.prevInQueueList = [];
+      this.prevInQueueList = this.selectedIndexes(nextTableSort);
       this.recursiveFilesFetch(nextTableSort);
     } else if (prevSelectedDirectoryLists !== nextSelectedDirectoryLists) {
-      const nextInQueueList = [];
-
-      nextTableSort.map((item, index) => {
-        if (isSelected(item.path)) {
-          nextInQueueList.push(index);
-        }
-
-        return item;
-      });
+      const nextInQueueList = this.selectedIndexes(nextTableSort);
 
       [...this.prevInQueueList, ...nextInQueueList].map((index) => {
         this.setState(({ items }) => {
@@ -90,6 +82,19 @@ class FileExplorerTableBodyGridWrapperRender extends PureComponent {
   componentWillUnmount() {
     this.clearRecursiveFilesFetchTimeOut();
   }
+
+  // indexes of the items that are rendered as selected
+  selectedIndexes = (tableSort) => {
+    const { isSelected } = this.props;
+
+    return tableSort.reduce((indexes, item, index) => {
+      if (isSelected(item.path)) {
+        indexes.push(index);
+      }
+
+      return indexes;
+    }, []);
+  };
 
   recursiveFilesFetch = (tableSort) => {
     const { items } = this.state;
