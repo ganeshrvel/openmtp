@@ -17,6 +17,8 @@ import {
   getSelectedStorageIdFromState,
   reloadDirList,
   getSelectedStorage,
+  setFileTransferProgress,
+  clearFileTransfer,
 } from '../actions';
 import {
   makeDirectoryLists,
@@ -36,6 +38,7 @@ import {
 import {
   BUY_ME_A_COFFEE_URL,
   DEVICES_DEFAULT_PATH,
+  DEVICES_LABEL,
   SUPPORT_PAYPAL_URL,
 } from '../../../constants';
 import { selectMtpMode, toggleSettings } from '../../Settings/actions';
@@ -44,13 +47,28 @@ import ToolbarBody from './ToolbarBody';
 import { openExternalUrl } from '../../../utils/url';
 import { APP_GITHUB_URL } from '../../../constants/meta';
 import { pathUp } from '../../../utils/files';
-import { DEVICE_TYPE } from '../../../enums';
+import {
+  DEVICE_TYPE,
+  FILE_TRANSFER_DIRECTION,
+  MTP_MODE,
+} from '../../../enums';
 import { log } from '../../../utils/log';
 import fileExplorerController from '../../../data/file-explorer/controllers/FileExplorerController';
 import { checkIf } from '../../../utils/checkIf';
 import { analyticsService } from '../../../services/analytics';
 import { EVENT_TYPE } from '../../../enums/events';
 import { IpcEvents } from '../../../services/ipc-events/IpcEventType';
+import { getRemoteWindow } from '../../../helpers/remoteWindowHelpers';
+import {
+  arrayAverage,
+  getPluralText,
+  isArray,
+  niceBytes,
+  springTruncate,
+} from '../../../utils/funcs';
+
+const remote = getRemoteWindow();
+const { dialog, getCurrentWindow } = remote;
 
 class ToolbarAreaPane extends PureComponent {
   constructor(props) {
@@ -275,6 +293,11 @@ class ToolbarAreaPane extends PureComponent {
 
         break;
 
+      case 'download':
+        this._handleDownloadFiles();
+
+        break;
+
       case 'storage':
         this._handleToggleMtpStorageSelectionDialog(true);
 
@@ -352,6 +375,54 @@ class ToolbarAreaPane extends PureComponent {
       {
         filePath: currentBrowsePath[deviceType],
         ignoreHidden: hideHiddenFiles[deviceType],
+      }
+    );
+  };
+
+  _handleDownloadFiles = async () => {
+    const {
+      directoryLists,
+      deviceType,
+      actionCreateDownloadFiles,
+      hideHiddenFiles,
+    } = this.props;
+
+    const fileList = directoryLists[deviceType].queue.selected;
+
+    if (!isArray(fileList) || fileList.length < 1) {
+      return null;
+    }
+
+    analyticsService.sendEvent(EVENT_TYPE.MTP_TOOLBAR_DOWNLOAD, {});
+
+    const { canceled, filePaths } = await dialog.showOpenDialog(
+      getCurrentWindow(),
+      {
+        title: 'Select a folder to download the files to',
+        buttonLabel: 'Download',
+        properties: ['openDirectory', 'createDirectory'],
+      }
+    );
+
+    if (canceled || !isArray(filePaths) || filePaths.length < 1) {
+      analyticsService.sendEvent(
+        EVENT_TYPE.MTP_TOOLBAR_DOWNLOAD_DIALOG_CANCELLED,
+        {}
+      );
+
+      return null;
+    }
+
+    const destinationFolder = filePaths[0];
+
+    actionCreateDownloadFiles(
+      {
+        fileList,
+        destinationFolder,
+      },
+      {
+        filePath: destinationFolder,
+        ignoreHidden: hideHiddenFiles[DEVICE_TYPE.local],
       }
     );
   };
@@ -517,6 +588,225 @@ const mapDispatchToProps = (dispatch, _) =>
               default:
                 break;
             }
+          } catch (e) {
+            log.error(e);
+          }
+        },
+
+      actionCreateDownloadFiles:
+        ({ fileList, destinationFolder }, { filePath, ignoreHidden }) =>
+        (_, getState) => {
+          let sessionElapsedTime = 0;
+          const sessionTransferSpeeds = [];
+          let sessionTotalFiles = 0;
+          let sessionTransferDirection;
+
+          try {
+            const { mtpMode, filesPreprocessingBeforeTransfer } =
+              getState().Settings;
+            const storageId = getSelectedStorageIdFromState(getState().Home);
+
+            analyticsService.sendEvent(EVENT_TYPE.FILE_TRANSFER_STARTED, {});
+
+            // on pre process callback for file transfer
+            const onPreprocess = ({ fullPath }) => {
+              const bodyText1 = `Processing "${
+                springTruncate(fullPath, 45).truncatedText
+              }"`;
+
+              getCurrentWindow().setProgressBar(0);
+              dispatch(
+                setFileTransferProgress({
+                  titleText: `Copying files to ${
+                    DEVICES_LABEL[DEVICE_TYPE.local]
+                  }...`,
+                  bottomText: `If file processing is taking too much time, you may disable it from 'Settings' > 'FILE MANAGER' > 'Display overall progress on the file transfer screen'`,
+                  toggle: true,
+                  values: [
+                    {
+                      bodyText1,
+                      bodyText2: null,
+                      percentage: 0,
+                      variant: `indeterminate`,
+                    },
+                  ],
+                })
+              );
+            };
+
+            // on progress callback for file transfer
+            const onProgress = ({
+              elapsedTime,
+              speed,
+              activeFileProgress,
+              currentFile,
+              activeFileSize,
+              activeFileSizeSent,
+              totalFiles,
+              filesSent,
+              totalFileSize,
+              totalFileSizeSent,
+              totalFileProgress,
+              direction,
+            }) => {
+              let windowProgressBar = 0;
+              let bodyText1 = 0;
+              let progressText = 0;
+
+              let progressInfo = [];
+
+              sessionElapsedTime = elapsedTime;
+              sessionTotalFiles = totalFiles;
+              sessionTransferDirection = direction;
+
+              /// file transfer progress on legacy mode
+              if (mtpMode === MTP_MODE.legacy) {
+                bodyText1 = `${Math.floor(activeFileProgress)}% complete of "${
+                  springTruncate(currentFile, 45).truncatedText
+                }"`;
+                progressText = `${niceBytes(activeFileSizeSent)} / ${niceBytes(
+                  activeFileSize
+                )}`;
+                windowProgressBar = activeFileProgress / 100;
+
+                sessionTransferSpeeds.push(parseFloat(speed) / 1000 / 1000);
+
+                const _speed = speed ? `${niceBytes(speed)}` : `--`;
+
+                progressInfo = [
+                  {
+                    bodyText1,
+                    bodyText2: `Elapsed: ${elapsedTime} | Progress: ${progressText} @ ${_speed}/sec`,
+                    variant: `determinate`,
+                    percentage: activeFileProgress,
+                  },
+                ];
+              } else {
+                checkIf(direction, 'string');
+                checkIf(direction, 'inObjectValues', FILE_TRANSFER_DIRECTION);
+
+                sessionTransferSpeeds.push(parseFloat(speed));
+
+                // active file progress
+                bodyText1 = `${Math.floor(activeFileProgress)}% complete of "${
+                  springTruncate(currentFile, 45).truncatedText
+                }"`;
+                progressText = `${niceBytes(activeFileSizeSent)} / ${niceBytes(
+                  activeFileSize
+                )}`;
+                const elapsedTimeText = `Elapsed: ${elapsedTime} | `;
+
+                progressInfo = [
+                  {
+                    bodyText1,
+                    bodyText2: `${
+                      !filesPreprocessingBeforeTransfer[direction]
+                        ? elapsedTimeText
+                        : ''
+                    }Progress: ${progressText} @ ${speed} MB/sec`,
+                    variant: `determinate`,
+                    percentage: activeFileProgress,
+                  },
+                ];
+                windowProgressBar = activeFileProgress / 100;
+
+                /// if preprocessing of file transfer is enabled then show total file transfer information as well
+                if (filesPreprocessingBeforeTransfer[direction]) {
+                  // if preprocessing of file transfer is enabled then [windowProgressBar]
+                  // progress value should be the [totalFileProgress] else [activeFileProgress] will be used
+                  windowProgressBar = totalFileProgress / 100;
+
+                  const bodyText1 = `${filesSent} of ${totalFiles} ${getPluralText(
+                    'file',
+                    totalFiles
+                  )} copied | ${Math.floor(totalFileProgress)}% completed`;
+                  const progressText = `${niceBytes(
+                    totalFileSizeSent
+                  )} / ${niceBytes(totalFileSize)}`;
+
+                  progressInfo.push({
+                    bodyText1,
+                    bodyText2: `${elapsedTimeText}Progress: ${progressText}`,
+                    variant: `determinate`,
+                    percentage: totalFileProgress,
+                  });
+                }
+              }
+
+              getCurrentWindow().setProgressBar(windowProgressBar);
+              dispatch(
+                setFileTransferProgress({
+                  titleText: `Copying files to ${
+                    DEVICES_LABEL[DEVICE_TYPE.local]
+                  }...`,
+                  bottomText: null,
+                  toggle: true,
+                  values: progressInfo,
+                })
+              );
+            };
+
+            // on error callback for file transfer
+            const onError = ({ error, stderr, data }) => {
+              dispatch(
+                churnMtpBuffer({
+                  deviceType: DEVICE_TYPE.mtp,
+                  error,
+                  stderr,
+                  data,
+                  mtpMode,
+                  onSuccess: () => {
+                    getCurrentWindow().setProgressBar(-1);
+                    dispatch(clearFileTransfer());
+                    dispatch(
+                      listDirectory(
+                        { filePath, ignoreHidden },
+                        DEVICE_TYPE.local,
+                        getState
+                      )
+                    );
+                  },
+                })
+              );
+
+              analyticsService.sendEvent(EVENT_TYPE.FILE_TRANSFER_ERROR, {});
+            };
+
+            // on completed callback for file transfer
+            const onCompleted = () => {
+              getCurrentWindow().setProgressBar(-1);
+              dispatch(clearFileTransfer());
+              dispatch(
+                listDirectory(
+                  { filePath, ignoreHidden },
+                  DEVICE_TYPE.local,
+                  getState
+                )
+              );
+
+              analyticsService.sendEvent(EVENT_TYPE.FILE_TRANSFER_COMPLETED, {
+                'Transfer direction': sessionTransferDirection,
+                'Total files': sessionTotalFiles,
+                'Average transfer speed': `${arrayAverage(
+                  sessionTransferSpeeds
+                )} MB/s`,
+                'Elapsed time': sessionElapsedTime,
+                'Is files preprocessing enabled':
+                  filesPreprocessingBeforeTransfer[sessionTransferDirection],
+              });
+            };
+
+            fileExplorerController.transferFiles({
+              deviceType: DEVICE_TYPE.mtp,
+              destination: destinationFolder,
+              storageId,
+              fileList,
+              direction: FILE_TRANSFER_DIRECTION.download,
+              onCompleted,
+              onError,
+              onProgress,
+              onPreprocess,
+            });
           } catch (e) {
             log.error(e);
           }
