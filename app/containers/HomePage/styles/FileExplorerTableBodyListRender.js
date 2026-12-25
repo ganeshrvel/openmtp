@@ -4,11 +4,9 @@ export const tableCellFileExplorerTableRowsRender = {
     width: 50,
   },
   [`&.nameCell`]: {
-    display: 'flex',
-    alignItems: 'center',
-    whiteSpace: `nowrap`,
-    overflow: `hidden`,
-    textOverflow: `ellipsis`,
+    width: '100%',
+    paddingTop: 0,
+    paddingBottom: 0,
   },
   [`&.sizeCell`]: {
     whiteSpace: `nowrap`,
@@ -33,9 +31,12 @@ export const styles = (_) => {
       backgroundColor: 'rgba(41, 121, 255, 0.15) !important',
     },
     tableCell: tableCellFileExplorerTableRowsRender,
+    checkbox: {
+      padding: `4px 9px`,
+    },
     fileTypeIconWrapper: {
-      paddingTop: 5,
-      paddingBottom: 5,
+      paddingTop: 4,
+      paddingBottom: 4,
       paddingLeft: 2,
       textAlign: 'center',
     },
@@ -44,11 +45,17 @@ export const styles = (_) => {
       height: 20,
       width: 'auto',
     },
-    truncate: {
-      textOverflow: 'ellipsis',
-      overflow: 'hidden',
-      maxWidth: 310,
-      whiteSpace: 'nowrap',
+    nameWrapper: {
+      display: 'flex',
+      alignItems: 'center',
+    },
+    // wrap the long file names instead of truncating them
+    fileName: {
+      marginLeft: 8,
+      paddingTop: 4,
+      paddingBottom: 4,
+      whiteSpace: 'pre-wrap',
+      overflowWrap: 'anywhere',
     },
   };
 };

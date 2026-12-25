@@ -6,6 +6,7 @@ import { app, BrowserWindow, ipcMain, nativeTheme } from 'electron';
 import electronIs from 'electron-is';
 import usbDetect from 'usb-detection';
 import process from 'process';
+import { join } from 'path';
 import MenuBuilder from './menu';
 import { log } from './utils/log';
 import { DEBUG_PROD, ENV_FLAVOR, IS_DEV, IS_PROD } from './constants/env';
@@ -260,7 +261,11 @@ if (!isDeviceBootable) {
         let appUpdaterEnable = true;
 
         if (isPackaged && process.platform === 'darwin') {
-          appUpdaterEnable = !isMas && app.isInApplicationsFolder();
+          appUpdaterEnable =
+            !isMas &&
+            app.isInApplicationsFolder() &&
+            // custom builds are packaged without the update config, checking for the updates would always fail
+            fileExistsSync(join(process.resourcesPath, 'app-update.yml'));
         }
 
         const autoUpdateCheckSettings = settingsStorage.getItems([

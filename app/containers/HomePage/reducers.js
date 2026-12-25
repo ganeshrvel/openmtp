@@ -6,6 +6,7 @@ import {
   faPlug,
   faArrowLeft,
   faQuestionCircle,
+  faList,
 } from '@fortawesome/free-solid-svg-icons';
 import { faGithub, faPaypal } from '@fortawesome/free-brands-svg-icons';
 import { actionTypes } from './actions';
@@ -81,6 +82,11 @@ export const initialState = {
         label: 'Delete',
         icon: faTrashAlt,
       },
+      listingType: {
+        enabled: true,
+        label: 'View as List',
+        icon: faList,
+      },
       gitHub: {
         enabled: true,
         label: 'GitHub',
@@ -112,6 +118,11 @@ export const initialState = {
         enabled: true,
         label: 'Delete',
         icon: faTrashAlt,
+      },
+      listingType: {
+        enabled: true,
+        label: 'View as List',
+        icon: faList,
       },
       storage: {
         enabled: true,

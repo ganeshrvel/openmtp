@@ -87,6 +87,7 @@ import {
 import { getMainWindowRendererProcess } from '../../../helpers/windowHelper';
 import { throwAlert } from '../../Alerts/actions';
 import { imgsrc } from '../../../utils/imgsrc';
+import { getNextSelection } from '../../../utils/selection';
 import FileExplorerBodyRender from './FileExplorerBodyRender';
 import { openExternalUrl } from '../../../utils/url';
 import { APP_GITHUB_URL, APP_NAME } from '../../../constants/meta';
@@ -210,9 +211,8 @@ class FileExplorer extends Component {
 
     this.electronMenu = new Menu();
 
-    this.keyedAcceleratorList = {
-      shift: false,
-    };
+    // the item from which a shift + click range selection starts
+    this.selectionAnchor = null;
 
     this.usbHotplug = {
       attempts: 0,
@@ -241,7 +241,6 @@ class FileExplorer extends Component {
       });
     }
 
-    this.registerAccelerators();
     this.registerAppUpdate();
     this.registerGenerateErrorReport();
     this.registerUsbHotplug();
@@ -268,8 +267,6 @@ class FileExplorer extends Component {
   componentWillUnmount() {
     const { actionCreatedDisposeMtp, deviceType } = this.props;
 
-    this.deregisterAccelerators();
-
     this.mainWindowRendererProcess.webContents.removeListener(
       'fileExplorerToolbarActionCommunication',
       () => {}
@@ -290,28 +287,6 @@ class FileExplorer extends Component {
 
     actionCreatedDisposeMtp({ deviceType });
   }
-
-  registerAccelerators = () => {
-    document.addEventListener(
-      'keydown',
-      this._handleAccelerator.bind(this, true)
-    );
-    document.addEventListener(
-      'keyup',
-      this._handleAccelerator.bind(this, false)
-    );
-  };
-
-  deregisterAccelerators = () => {
-    document.removeEventListener(
-      'keydown',
-      this._handleAccelerator.bind(this, false)
-    );
-    document.removeEventListener(
-      'keyup',
-      this._handleAccelerator.bind(this, false)
-    );
-  };
 
   registerAppUpdate = () => {
     const { deviceType } = this.props;
@@ -505,26 +480,6 @@ class FileExplorer extends Component {
       }
     } catch (e) {
       log.error(e, 'FileExplorer._handleUsbHotplugEvent');
-    }
-  };
-
-  _handleAccelerator = (pressed, event) => {
-    if (undefinedOrNull(event)) {
-      return;
-    }
-
-    switch (event.key) {
-      case 'Shift':
-      case 'shift':
-      case 'Meta':
-      case 'meta':
-        this.keyedAcceleratorList = {
-          ...this.keyedAcceleratorList,
-          shift: pressed,
-        };
-        break;
-      default:
-        break;
     }
   };
 
@@ -1839,15 +1794,38 @@ class FileExplorer extends Component {
       isChecked = event.target.checked;
     }
 
+    this.selectionAnchor = null;
     actionCreateSelectAllClick({ selected }, isChecked, deviceType);
   };
 
+  /* select the items using mouse clicks */
+  _handleTableItemClick = (path, deviceType, event, toggle = false) => {
+    const { directoryLists, actionCreateTableClick } = this.props;
+    const { nodes, order, orderBy, queue } = directoryLists[deviceType];
+    const range = event.shiftKey;
+
+    const { selected, anchor } = getNextSelection({
+      paths: range
+        ? this.tableSort({ nodes, order, orderBy }).map((item) => item.path)
+        : [],
+      selected: queue.selected,
+      path,
+      anchor: this.selectionAnchor,
+      range,
+      toggle: toggle || event.metaKey || event.ctrlKey,
+    });
+
+    this.selectionAnchor = anchor;
+    actionCreateTableClick({ selected }, deviceType);
+  };
+
+  /* select the items using keyboard navigation or while dragging */
   _handleTableClick = (
     path,
     deviceType,
     event,
     dontAppend = false,
-    shiftKeyAcceleratorEnable = false
+    modifierKeysEnable = false
   ) => {
     if (undefinedOrNull(path)) {
       return null;
@@ -1859,12 +1837,13 @@ class FileExplorer extends Component {
     let _dontAppend = dontAppend;
     let newSelected = [];
 
-    if (shiftKeyAcceleratorEnable && this.keyedAcceleratorList.shift) {
+    if (modifierKeysEnable && (event.shiftKey || event.metaKey)) {
       _dontAppend = false;
     }
 
     if (_dontAppend) {
       newSelected = [path];
+      this.selectionAnchor = path;
     } else if (selectedIndex === -1) {
       newSelected = newSelected.concat(selected, path);
     } else if (selectedIndex === 0) {
@@ -2179,6 +2158,7 @@ class FileExplorer extends Component {
           onContextMenuClick={this._handleContextMenuClick}
           onTableDoubleClick={this._handleTableDoubleClick}
           onTableClick={this._handleTableClick}
+          onTableItemClick={this._handleTableItemClick}
           onIsDraggable={this._handleIsDraggable}
           onExternalFileDragLeave={this._handleExternalFileDragLeave}
           onFocussedFileExplorerDeviceType={

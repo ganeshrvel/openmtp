@@ -11,6 +11,8 @@ import {
   faSdCard,
   faBolt,
   faTerminal,
+  faList,
+  faThLarge,
 } from '@fortawesome/free-solid-svg-icons';
 import SidebarAreaPaneLists from './SidebarAreaPaneLists';
 import { LazyLoaderOverlay } from '../styles/ToolbarAreaPane';
@@ -19,7 +21,7 @@ import {
   Confirm as ConfirmDialog,
   Selection as SelectionDialog,
 } from '../../../components/DialogBox';
-import { DEVICE_TYPE, MTP_MODE } from '../../../enums';
+import { DEVICE_TYPE, FILE_EXPLORER_VIEW_TYPE, MTP_MODE } from '../../../enums';
 import { capitalize, isEmpty } from '../../../utils/funcs';
 import { imgsrc } from '../../../utils/imgsrc';
 import { isKalamModeSupported } from '../../../helpers/binaries';
@@ -34,12 +36,16 @@ export default class ToolbarAreaPane extends PureComponent {
       mtpStoragesList,
       mtpDevice,
       mtpMode,
+      fileExplorerListingType,
     } = args;
 
     const _directoryLists = directoryLists[deviceType];
     const _currentBrowsePath = currentBrowsePath[deviceType];
     const _activeToolbarList = toolbarList[deviceType];
     const isMtp = deviceType === DEVICE_TYPE.mtp;
+
+    const isListView =
+      fileExplorerListingType[deviceType] === FILE_EXPLORER_VIEW_TYPE.list;
 
     let enabled = true;
 
@@ -69,6 +75,15 @@ export default class ToolbarAreaPane extends PureComponent {
           _activeToolbarList[a] = {
             ...item,
             enabled: _directoryLists.queue.selected.length > 0 && enabled,
+          };
+          break;
+
+        case 'listingType':
+          // the button shows the view to which it switches
+          _activeToolbarList[a] = {
+            ...item,
+            label: isListView ? 'View as Grid' : 'View as List',
+            icon: isListView ? faThLarge : faList,
           };
           break;
 
@@ -130,6 +145,7 @@ export default class ToolbarAreaPane extends PureComponent {
       onToolbarAction,
       showLocalPaneOnLeftSide,
       mtpMode,
+      fileExplorerListingType,
     } = this.props;
 
     const _toolbarList = this.activeToolbarList({
@@ -140,6 +156,7 @@ export default class ToolbarAreaPane extends PureComponent {
       mtpStoragesList,
       mtpDevice,
       mtpMode,
+      fileExplorerListingType,
     });
 
     const RenderLazyLoaderOverlay = LazyLoaderOverlay({ appThemeMode });

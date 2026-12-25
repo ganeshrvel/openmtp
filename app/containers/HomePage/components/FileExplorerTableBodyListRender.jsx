@@ -3,10 +3,8 @@ import { withStyles } from '@material-ui/core/styles';
 import TableCell from '@material-ui/core/TableCell';
 import TableRow from '@material-ui/core/TableRow';
 import Checkbox from '@material-ui/core/Checkbox';
-import Tooltip from '@material-ui/core/Tooltip';
 import classNames from 'classnames';
-import { niceBytes, springTruncate } from '../../../utils/funcs';
-import { FILE_EXPLORER_TABLE_TRUNCATE_MAX_CHARS } from '../../../constants';
+import { niceBytes } from '../../../utils/funcs';
 import { styles } from '../styles/FileExplorerTableBodyListRender';
 // eslint-disable-next-line import/no-relative-packages
 import prettyFileIcons from '../../../vendors/pretty-file-icons';
@@ -55,15 +53,11 @@ class FileExplorerTableBodyListRender extends PureComponent {
       hideColList,
       onContextMenuClick,
       onTableClick,
+      onTableItemClick,
       onTableDoubleClick,
     } = this.props;
 
     const { RenderFileIcon, RenderFolderIcon } = this;
-
-    const fileName = springTruncate(
-      item.name,
-      FILE_EXPLORER_TABLE_TRUNCATE_MAX_CHARS
-    );
 
     return (
       <TableRow
@@ -78,7 +72,7 @@ class FileExplorerTableBodyListRender extends PureComponent {
         })}
         onDragStart={(event) => {
           if (!isSelected) {
-            onTableClick(item.path, deviceType, event);
+            onTableClick(item.path, deviceType, event, true, true);
           }
         }}
       >
@@ -95,14 +89,17 @@ class FileExplorerTableBodyListRender extends PureComponent {
           }
         >
           <Checkbox
+            className={styles.checkbox}
             checked={isSelected}
-            onClick={(event) => onTableClick(item.path, deviceType, event)}
+            onClick={(event) =>
+              onTableItemClick(item.path, deviceType, event, true)
+            }
           />
         </TableCell>
         {hideColList.indexOf('name') < 0 && (
           <TableCell
             padding="default"
-            onClick={(event) => onTableClick(item.path, deviceType, event)}
+            onClick={(event) => onTableItemClick(item.path, deviceType, event)}
             className={`${styles.tableCell} nameCell`}
             onContextMenu={(event) =>
               onContextMenuClick(
@@ -116,21 +113,16 @@ class FileExplorerTableBodyListRender extends PureComponent {
               onTableDoubleClick(item, deviceType, event)
             }
           >
-            {item.isFolder ? <RenderFolderIcon /> : <RenderFileIcon />}
-            &nbsp;&nbsp;
-            {fileName.isTruncated ? (
-              <Tooltip title={fileName.text}>
-                <div className={styles.truncate}>{fileName.truncatedText}</div>
-              </Tooltip>
-            ) : (
-              fileName.text
-            )}
+            <div className={styles.nameWrapper}>
+              {item.isFolder ? <RenderFolderIcon /> : <RenderFileIcon />}
+              <div className={styles.fileName}>{item.name}</div>
+            </div>
           </TableCell>
         )}
         {hideColList.indexOf('size') < 0 && (
           <TableCell
             padding="none"
-            onClick={(event) => onTableClick(item.path, deviceType, event)}
+            onClick={(event) => onTableItemClick(item.path, deviceType, event)}
             className={`${styles.tableCell} sizeCell`}
             onContextMenu={(event) =>
               onContextMenuClick(
@@ -150,7 +142,7 @@ class FileExplorerTableBodyListRender extends PureComponent {
         {hideColList.indexOf('dateAdded') < 0 && (
           <TableCell
             padding="none"
-            onClick={(event) => onTableClick(item.path, deviceType, event)}
+            onClick={(event) => onTableItemClick(item.path, deviceType, event)}
             className={`${styles.tableCell} dateAddedCell`}
             onContextMenu={(event) =>
               onContextMenuClick(
